@@ -187,3 +187,322 @@
       </div>
       <div class="row">
         <button class="btn-ghost" type="button" onclick="exportDebts()">باکئەپی قەرز (JSON)</button>
+        <button class="btn-ghost" type="button" onclick="document.getElementById('importFile').click()">هاوردەکردن</button>
+        <input id="importFile" type="file" accept="application/json" style="display:none" onchange="importDebts(event)" />
+      </div>
+    </header>
+
+    <div class="tabs">
+      <button id="tabBalanceBtn" class="tab-btn active" type="button" onclick="switchTab('balance')">باڵانس و کۆدەکان</button>
+      <button id="tabDebtsBtn" class="tab-btn" type="button" onclick="switchTab('debts')">قەرزەکان</button>
+    </div>
+
+    <section id="panel-balance" class="panel active">
+      <div class="card">
+        <h2>پڕکردنەوە و گواستنەوەی خێرا</h2>
+        <label for="carrierSelect">هێڵی مۆبایل</label>
+        <select id="carrierSelect">
+          <option value="asiacell">ئاسیاسێڵ (Asiacell)</option>
+          <option value="korektel">کۆڕەک (Korek)</option>
+          <option value="zain">زەین (Zain IQ)</option>
+        </select>
+
+        <div class="grid">
+          <div>
+            <label for="voucherInput">کۆدی کارت (بۆ پڕکردنەوە)</label>
+            <input id="voucherInput" type="text" inputmode="numeric" placeholder="نموونە: 12345678901234" />
+            <button class="btn-success" type="button" onclick="runUSSD('recharge')">دروستکردنی کۆدی پڕکردنەوە</button>
+          </div>
+          <div>
+            <label for="targetPhone">ژمارەی مۆبایل (بۆ گواستنەوە)</label>
+            <input id="targetPhone" type="tel" placeholder="0770xxxxxxx" />
+            <label for="transferAmount">بڕی باڵانس</label>
+            <input id="transferAmount" type="number" min="1" placeholder="نموونە: 5000" />
+            <button class="btn-primary" type="button" onclick="runUSSD('transfer')">دروستکردنی کۆدی گواستنەوە</button>
+          </div>
+        </div>
+
+        <div id="ussdResult" class="code-box" style="margin-top: 12px; display: none;">
+          <strong>کۆدی ئامادەکراو:</strong>
+          <div id="ussdCodeText" class="code-line"></div>
+          <div class="row">
+            <a id="ussdDialLink" class="btn-success" style="text-decoration: none; padding: 10px 14px; border-radius: 10px;" href="#">پەیوەندی / جێبەجێکردن</a>
+            <button class="btn-ghost" type="button" onclick="copyUSSD()">کۆپی</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>کۆدە خێراکان</h2>
+        <div class="grid">
+          <div class="code-box">
+            <strong>زانینی باڵانس</strong>
+            <div class="code-line">Asia: *133# | Korek: *211# | Zain: *233#</div>
+            <button class="btn-ghost" type="button" onclick="copyText('*133#')">کۆپی ئاسیا</button>
+          </div>
+          <div class="code-box">
+            <strong>ژمارەی خۆت</strong>
+            <div class="code-line">Asia: *102# | Korek: *202# | Zain: *101#</div>
+            <button class="btn-ghost" type="button" onclick="copyText('*102#')">کۆپی ئاسیا</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="panel-debts" class="panel">
+      <div class="stats">
+        <div class="stat">
+          <span>کۆی قەرزی ماوە</span>
+          <strong id="statRemaining">0</strong>
+        </div>
+        <div class="stat">
+          <span>قەرزی دراوە</span>
+          <strong id="statPaid">0</strong>
+        </div>
+        <div class="stat">
+          <span>ژمارەی تۆمارەکان</span>
+          <strong id="statCount">0</strong>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>زیادکردنی قەرزی نوێ</h2>
+        <form onsubmit="addDebt(event)">
+          <div class="grid">
+            <div>
+              <label for="debtName">ناوی کەسەکە / کڕیار</label>
+              <input id="debtName" type="text" required placeholder="نموونە: ئارام" />
+            </div>
+            <div>
+              <label for="debtPhone">ژمارەی مۆبایل (ئارەزوومەندانە)</label>
+              <input id="debtPhone" type="tel" placeholder="0770xxxxxxx" />
+            </div>
+            <div>
+              <label for="debtAmount">بڕی قەرز (دینار)</label>
+              <input id="debtAmount" type="number" min="1" required placeholder="نموونە: 15000" />
+            </div>
+            <div>
+              <label for="debtNote">تێبینی</label>
+              <input id="debtNote" type="text" placeholder="نموونە: باڵانسی ئاسیا" />
+            </div>
+          </div>
+          <button class="btn-primary" type="submit">پاشەکەوتکردنی قەرز</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content: space-between; align-items: center; margin-bottom: 10px;">
+          <h2 style="margin: 0;">لیستی قەرزەکان</h2>
+          <input id="debtSearch" type="search" placeholder="گەڕان بە ناو یان ژمارە..." oninput="renderDebts()" style="max-width: 240px; margin: 0;" />
+        </div>
+        <div id="debtsList"></div>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const STORAGE_KEY = 'balanc_app_debts_v1';
+    let debts = loadDebts();
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function switchTab(tab) {
+      const isBalance = tab === 'balance';
+      document.getElementById('tabBalanceBtn').classList.toggle('active', isBalance);
+      document.getElementById('tabDebtsBtn').classList.toggle('active', !isBalance);
+      document.getElementById('panel-balance').classList.toggle('active', isBalance);
+      document.getElementById('panel-debts').classList.toggle('active', !isBalance);
+      if (!isBalance) renderDebts();
+    }
+
+    function runUSSD(mode) {
+      const carrier = document.getElementById('carrierSelect').value;
+      let code = '';
+      if (mode === 'recharge') {
+        const voucher = document.getElementById('voucherInput').value.trim();
+        if (!voucher) return showToast('کۆدی کارت بنووسە');
+        if (carrier === 'asiacell') code = `*133*${voucher}#`;
+        if (carrier === 'korektel') code = `*211*${voucher}#`;
+        if (carrier === 'zain') code = `*101*${voucher}#`;
+      } else {
+        const phone = document.getElementById('targetPhone').value.trim();
+        const amount = document.getElementById('transferAmount').value.trim();
+        if (!phone || !amount) return showToast('ژمارە و بڕ بنووسە');
+        if (carrier === 'asiacell') code = `*123*${phone}*${amount}#`;
+        if (carrier === 'korektel') code = `*215*${phone}*${amount}#`;
+        if (carrier === 'zain') code = `*200*${phone}*${amount}#`;
+      }
+      document.getElementById('ussdCodeText').textContent = code;
+      document.getElementById('ussdDialLink').href = `tel:${encodeURIComponent(code)}`;
+      document.getElementById('ussdResult').style.display = 'block';
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('کۆپی کرا: ' + text)).catch(() => showToast(text));
+      } else {
+        showToast(text);
+      }
+    }
+
+    function copyUSSD() {
+      const code = document.getElementById('ussdCodeText').textContent;
+      if (code) copyText(code);
+    }
+
+    function loadDebts() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveDebts() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(debts));
+    }
+
+    function addDebt(e) {
+      e.preventDefault();
+      const name = document.getElementById('debtName').value.trim();
+      const phone = document.getElementById('debtPhone').value.trim();
+      const amount = Number(document.getElementById('debtAmount').value);
+      const note = document.getElementById('debtNote').value.trim();
+      if (!name || !amount || amount <= 0) return;
+
+      debts.unshift({
+        id: Date.now().toString(),
+        name,
+        phone,
+        amount,
+        paid: 0,
+        note,
+        createdAt: new Date().toLocaleDateString('ku-IQ')
+      });
+      saveDebts();
+      e.target.reset();
+      renderDebts();
+      showToast('قەرزەکە پاشەکەوت کرا');
+    }
+
+    function payPartial(id) {
+      const item = debts.find(d => d.id === id);
+      if (!item) return;
+      const remaining = Math.max(0, item.amount - item.paid);
+      const input = prompt(`بڕی پارەدانەوە بۆ ${item.name} (ماوە: ${remaining.toLocaleString()}):`, remaining);
+      if (input === null) return;
+      const val = Number(input);
+      if (isNaN(val) || val <= 0) return showToast('بڕێکی دروست بنووسە');
+      item.paid = Math.min(item.amount, item.paid + val);
+      saveDebts();
+      renderDebts();
+      showToast('پارەدانەوە تۆمار کرا');
+    }
+
+    function deleteDebt(id) {
+      if (!confirm('ئەم قەرزە بسڕدرێتەوە؟')) return;
+      debts = debts.filter(d => d.id !== id);
+      saveDebts();
+      renderDebts();
+      showToast('سڕایەوە');
+    }
+
+    function exportDebts() {
+      const blob = new Blob([JSON.stringify(debts, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'balanc-debts-backup.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('فایلی باکئەپ دابەزی');
+    }
+
+    function importDebts(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || '[]'));
+          if (!Array.isArray(parsed)) return showToast('فایلەکە دروست نییە');
+          debts = parsed;
+          saveDebts();
+          renderDebts();
+          showToast('باکئەپ هاوردە کرا');
+        } catch {
+          showToast('هەڵە لە خوێندنەوەی فایل');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    function escapeHTML(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    function renderDebts() {
+      const q = (document.getElementById('debtSearch')?.value || '').trim().toLowerCase();
+      const filtered = debts.filter(d =>
+        d.name.toLowerCase().includes(q) || (d.phone || '').toLowerCase().includes(q)
+      );
+
+      let remainingTotal = 0;
+      let paidTotal = 0;
+      for (const d of debts) {
+        remainingTotal += Math.max(0, d.amount - d.paid);
+        paidTotal += Math.min(d.amount, d.paid);
+      }
+
+      document.getElementById('statRemaining').textContent = remainingTotal.toLocaleString();
+      document.getElementById('statPaid').textContent = paidTotal.toLocaleString();
+      document.getElementById('statCount').textContent = debts.length.toString();
+
+      const list = document.getElementById('debtsList');
+      if (!filtered.length) {
+        list.innerHTML = '<p class="muted">هیچ قەرزێک تۆمار نەکراوە.</p>';
+        return;
+      }
+
+      list.innerHTML = filtered.map(d => {
+        const rem = Math.max(0, d.amount - d.paid);
+        const isPaid = rem === 0;
+        return `
+          <div class="debt-item ${isPaid ? 'paid' : ''}">
+            <div>
+              <div>
+                <strong>${escapeHTML(d.name)}</strong>
+                <span class="badge ${isPaid ? 'badge-paid' : 'badge-open'}">${isPaid ? 'دراوەتەوە' : 'ماوە'}</span>
+              </div>
+              <div class="muted">
+                ${d.phone ? `ژمارە: ${escapeHTML(d.phone)} · ` : ''}
+                کۆ: ${Number(d.amount).toLocaleString()} · دراوە: ${Number(d.paid).toLocaleString()} · ماوە: <strong>${rem.toLocaleString()}</strong>
+              </div>
+              ${d.note ? `<div class="muted">تێبینی: ${escapeHTML(d.note)}</div>` : ''}
+            </div>
+            <div class="row">
+              ${!isPaid ? `<button class="btn-success" type="button" onclick="payPartial('${d.id}')">پارەدانەوە</button>` : ''}
+              <button class="btn-danger" type="button" onclick="deleteDebt('${d.id}')">سڕینەوە</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    renderDebts();
+  </script>
+</body>
+</html>
