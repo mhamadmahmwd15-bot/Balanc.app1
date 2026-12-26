@@ -1,0 +1,73 @@
+<!-- ١. دوگمەی گۆڕینی پەڕە لە ناو بەرنامەکە -->
+<button onclick="showPage('debts')">قەرزەکان</button>
+
+<!-- ٢. پەڕەی قەرزەکان -->
+<section id="page-debts" style="display:none;">
+  <h3>تۆمارکردنی قەرزی کارت</h3>
+  <input id="debtName" type="text" placeholder="ناوی کەسەکە" />
+  <input id="debtAmount" type="number" placeholder="بڕی قەرز (دینار / دۆلار)" />
+  <input id="debtCard" type="text" placeholder="جۆری کارت (بۆ نموونە: کۆڕەک ٥)" />
+  <button onclick="addDebt()">زیادکردن</button>
+
+  <p>کۆی قەرزی ماوە: <strong id="totalDebt">0</strong></p>
+  <ul id="debtList"></ul>
+</section>
+
+<script>
+  const DEBT_KEY = 'balanc_debts_v1';
+
+  function getDebts() {
+    return JSON.parse(localStorage.getItem(DEBT_KEY) || '[]');
+  }
+
+  function saveDebts(debts) {
+    localStorage.setItem(DEBT_KEY, JSON.stringify(debts));
+    renderDebts();
+  }
+
+  function addDebt() {
+    const name = document.getElementById('debtName').value.trim();
+    const amount = Number(document.getElementById('debtAmount').value);
+    const card = document.getElementById('debtCard').value.trim();
+    if (!name || !amount) return;
+
+    const debts = getDebts();
+    debts.unshift({
+      id: Date.now(),
+      name,
+      amount,
+      card,
+      paid: false,
+      date: new Date().toLocaleDateString('ku')
+    });
+
+    document.getElementById('debtName').value = '';
+    document.getElementById('debtAmount').value = '';
+    document.getElementById('debtCard').value = '';
+    saveDebts(debts);
+  }
+
+  function togglePaid(id) {
+    const debts = getDebts().map(d => d.id === id ? { ...d, paid: !d.paid } : d);
+    saveDebts(debts);
+  }
+
+  function renderDebts() {
+    const debts = getDebts();
+    const list = document.getElementById('debtList');
+    const totalEl = document.getElementById('totalDebt');
+    if (!list || !totalEl) return;
+
+    const total = debts.filter(d => !d.paid).reduce((sum, d) => sum + d.amount, 0);
+    totalEl.textContent = total.toLocaleString();
+
+    list.innerHTML = debts.map(d => `
+      <li>
+        <span>${d.name} - ${d.amount.toLocaleString()} ${d.card ? '(' + d.card + ')' : ''} - ${d.date}</span>
+        <button onclick="togglePaid(${d.id})">${d.paid ? 'دراوەتەوە' : 'قەرزە'}</button>
+      </li>
+    `).join('');
+  }
+
+  document.addEventListener('DOMContentLoaded', renderDebts);
+</script>
